@@ -88,6 +88,7 @@ main{max-width:430px;min-height:100vh;background:var(--bg);padding:0 18px 28px;p
 <section class="page on" id="p0">
   <h1>Welcome</h1>
   <p class="sub">Who is using the app?</p>
+  <p class="sub" id="setup" role="alert" style="color:#dc2626" hidden>Setup needed: paste your Firebase settings into this file.</p>
   <button class="role" id="rc"><div class="rt">Customer</div><small>Print your files</small></button>
   <button class="role" id="ro"><div class="rt">Shop owner &#128274;</div><small>Password required</small></button>
   <div class="lock" id="lk" hidden>
@@ -169,6 +170,9 @@ main{max-width:430px;min-height:100vh;background:var(--bg);padding:0 18px 28px;p
   </div>
 </section>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-auth-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-firestore-compat.min.js"></script>
 <script>
 var file=null,sel={color:"Colour",sides:"Single side",pay:"Cash"},price={color:5,sides:1},pages=1,queue=[],mine=null,tok=14,timer;
 function $(i){return document.getElementById(i)}
@@ -204,45 +208,46 @@ document.querySelectorAll("[data-group]").forEach(function(g){
     };
   });
 });
-var mem={},PASS="owner123",poll,opoll;
-function ld(k,d){try{var v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return mem[k]!==undefined?mem[k]:d}
-function sv(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-function waiting(){return ld("qp_q",[])}
-function render(){
-  var q=waiting();
-  if(!mine)return;
-  if(ld("qp_no",[]).indexOf(mine.id)>-1){$("wait").hidden=true;$("no").hidden=false;mine=null;clearInterval(poll);return}
-  if(ld("qp_done",[]).indexOf(mine.id)>-1){
-    var nx=q[0];
-    $("wait").hidden=true;$("ok").hidden=false;
-    $("nextq").textContent=nx?"Next in the queue: #"+nx.id+" "+nx.name+".":"No one else is waiting.";
-    mine=null;clearInterval(poll);return;
-  }
-  var n=q.findIndex(function(j){return j.id===mine.id});
-  $("pos").textContent=n>0?n+" "+(n===1?"person is":"people are")+" ahead of you in the queue.":"You are next.";
-}
-function decide(id,ok){var q=waiting(),i=q.findIndex(function(j){return j.id===id});if(i<0)return;q.splice(i,1);sv("qp_q",q);var k=ok?"qp_done":"qp_no",d=ld(k,[]);d.push(id);sv(k,d);oRender()}
-function oRender(){
-  var q=waiting(),ul=$("oq");ul.innerHTML="";
-  q.forEach(function(j){var li=document.createElement("li"),b=document.createElement("b");b.textContent="New request #"+j.id+": "+j.name;li.appendChild(b);li.appendChild(document.createTextNode(j.opt));
+var CFG={apiKey:"AIzaSyCWu1ZI59EpOWPEM6-7M8FPPN_4nZ-7Mq0",authDomain:"paperdrop-e7633.firebaseapp.com",projectId:"paperdrop-e7633",appId:"1:44079175233:web:aaf84dfee34fc5438058c0"};
+var OWNER_EMAIL="owner@paperdrop.com";
+var ready=CFG.apiKey!=="PASTE_HERE",db,auth,mine=null,unsubC,unsubO,opoll;
+if(ready){firebase.initializeApp(CFG);db=firebase.firestore();auth=firebase.auth()}else{$("setup").hidden=false}
+function decide(id,ok){db.collection("orders").doc(id).update({status:ok?"allowed":"declined"})}
+function oRender(docs){
+  var ul=$("oq");ul.innerHTML="";
+  docs.sort(function(x,y){var a=x.data().ts,b=y.data().ts;return (a?a.seconds:0)-(b?b.seconds:0)});
+  docs.forEach(function(d){var j=d.data(),li=document.createElement("li"),b=document.createElement("b");
+    b.textContent="New request #"+d.id.slice(0,4).toUpperCase()+": "+j.name;li.appendChild(b);li.appendChild(document.createTextNode(j.opt));
     var r=document.createElement("div");r.className="ar";
-    [["Allow",1],["Decline",0]].forEach(function(a){var x=document.createElement("button");x.textContent=a[0];x.className=a[1]?"yes":"no";x.onclick=function(){decide(j.id,!!a[1])};r.appendChild(x)});
+    [["Allow",1],["Decline",0]].forEach(function(a){var x=document.createElement("button");x.textContent=a[0];x.className=a[1]?"yes":"no";x.onclick=function(){decide(d.id,!!a[1])};r.appendChild(x)});
     li.appendChild(r);ul.appendChild(li)});
-  $("oc").textContent=q.length?q.length+" request"+(q.length>1?"s":"")+" waiting for your permission":"No requests waiting";
+  $("oc").textContent=docs.length?docs.length+" request"+(docs.length>1?"s":"")+" waiting for your permission":"No requests waiting";
 }
 $("n2").onclick=function(){
-  var id=ld("qp_tok",14);sv("qp_tok",id+1);
-  mine={id:id,name:file.name,opt:sel.color+", "+sel.sides+", "+sel.pay+", "+pages+" pg, "+money()};
-  var q=waiting();q.push(mine);sv("qp_q",q);
-  $("wsum").textContent=mine.opt;$("wait").hidden=false;$("ok").hidden=true;$("no").hidden=true;
-  show("p5");render();clearInterval(poll);poll=setInterval(render,1000);
+  if(!ready)return;
+  var o={name:file.name,opt:sel.color+", "+sel.sides+", "+sel.pay+", "+pages+" pg, "+money(),status:"pending",ts:firebase.firestore.FieldValue.serverTimestamp()};
+  db.collection("orders").add(o).then(function(ref){
+    mine=ref.id;
+    $("wsum").textContent=o.opt;$("wait").hidden=false;$("ok").hidden=true;$("no").hidden=true;
+    $("pos").textContent="Order #"+ref.id.slice(0,4).toUpperCase();
+    show("p5");
+    unsubC=ref.onSnapshot(function(s){var d=s.data();if(!d)return;
+      if(d.status==="allowed"){$("wait").hidden=true;$("ok").hidden=false;$("nextq").textContent="Thank you!";unsubC()}
+      else if(d.status==="declined"){$("wait").hidden=true;$("no").hidden=false;unsubC()}});
+  }).catch(function(){$("pos").textContent="Could not send the order. Check your internet and try again."});
 };
 $("rc").onclick=function(){$("lk").hidden=true;show("p1")};
 $("ro").onclick=function(){$("lk").hidden=false;$("pw").value="";$("pe").textContent="";$("pw").focus()};
-$("pgo").onclick=function(){if($("pw").value===PASS){$("lk").hidden=true;show("p6");oRender();clearInterval(opoll);opoll=setInterval(oRender,1000)}else{$("pe").textContent="Wrong password. Try again."}};
+$("pgo").onclick=function(){
+  if(!ready)return;
+  auth.signInWithEmailAndPassword(OWNER_EMAIL,$("pw").value).then(function(){
+    $("lk").hidden=true;show("p6");
+    unsubO=db.collection("orders").where("status","==","pending").onSnapshot(function(snap){oRender(snap.docs)},function(){$("oc").textContent="Could not load orders."});
+  }).catch(function(){$("pe").textContent="Wrong password. Try again."});
+};
 $("pw").onkeydown=function(e){if(e.key==="Enter")$("pgo").click()};
 $("again2").onclick=function(){$("again").click()};
-$("olog").onclick=function(){show("p0")};
+$("olog").onclick=function(){if(unsubO)unsubO();if(auth)auth.signOut();show("p0")};
 $("again").onclick=function(){file=null;inp.value="";drop.classList.remove("has");
   $("dtxt").textContent="Drop your file here";$("dsub").textContent="or tap to choose a file";
   $("n1").disabled=true;$("n1").classList.remove("ready");show("p1")};
