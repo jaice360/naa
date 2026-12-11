@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PaperDrop</title>
+<meta name="claude:search" content="A print shop kiosk. Drop a file, choose colour or black and white, single or back-to-back, pay by cash or GPay, then wait for admin approval. Includes a demo admin panel and queue.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b6ef3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef3f8;--ink:#12263f;--mute:#5d6f86;--card:#fff;--line:#c9d6e4;--acc:#1b6ef3;--ok:#16a34a;--okbg:#e3f6ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1824;--ink:#e8eef6;--mute:#9bb0c8;--card:#16263a;--line:#2c4260;--acc:#5b9bff;--ok:#4ade80;--okbg:#12361f}}
+:root[data-theme="dark"]{--bg:#0e1824;--ink:#e8eef6;--mute:#9bb0c8;--card:#16263a;--line:#2c4260;--acc:#5b9bff;--ok:#4ade80;--okbg:#12361f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:24px 18px 40px}
+h1{font-size:1.6rem;margin:8px 0 4px}
+h2{font-size:1.15rem;margin:28px 0 12px}
+p.sub{color:var(--mute);margin:0 0 22px}
+.page{display:none}.page.on{display:block}
+.bar{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:18px;box-shadow:0 6px 18px rgba(18,38,63,.08)}
+.drop{border:2px dashed var(--acc);border-radius:22px;padding:42px 16px;text-align:center;cursor:pointer;background:rgba(27,110,243,.06);transition:.2s}
+.drop.over{background:rgba(27,110,243,.16)}
+.drop.has{border-style:solid;border-color:var(--ok);background:var(--okbg)}
+.drop svg{width:44px;height:44px;stroke:var(--acc);fill:none;stroke-width:1.8}
+.drop.has svg{stroke:var(--ok)}
+.drop b{display:block;font-size:1.1rem;margin-top:8px}
+.drop small{color:var(--mute)}
+.next{display:block;width:100%;margin-top:18px;padding:16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--mute);font:inherit;font-weight:700;cursor:not-allowed;transition:.2s}
+.next.ready{background:var(--ok);border-color:var(--ok);color:#fff;cursor:pointer}
+.next:focus-visible,.opt:focus-visible,.drop:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:18px 10px}
+.opt{background:none;border:0;font:inherit;color:var(--ink);text-align:center;cursor:pointer;padding:0}
+.circle{width:84px;height:84px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;border:3px solid var(--line);background:var(--card);transition:.2s}
+.circle svg{width:38px;height:38px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.opt[aria-pressed="true"] .circle{border-color:var(--acc);background:var(--acc)}
+.opt[aria-pressed="true"] .circle svg{stroke:#fff}
+.opt span{font-size:.92rem;font-weight:600}
+.pay{display:flex;gap:12px}
+.pay .opt{flex:1}
+.pay .circle{width:72px;height:72px;font-weight:800;font-size:.95rem}
+.pay .opt[aria-pressed="true"] .circle{color:#fff}
+.sum{color:var(--mute);font-size:.9rem;margin-top:6px}
+.center{text-align:center}
+.spin{width:64px;height:64px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--acc);margin:10px auto 18px;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.done{width:84px;height:84px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin:10px auto 14px}
+.done svg{width:44px;height:44px;stroke:#fff;fill:none;stroke-width:3}
+.admin{margin-top:34px;border:2px solid var(--line);border-radius:22px;padding:14px 16px;background:var(--card)}
+.admin h3{margin:0 0 8px;font-size:1rem}
+.admin ul{list-style:none;padding:0;margin:0 0 10px}
+.admin li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-size:.92rem}
+.admin button{padding:10px 16px;border-radius:999px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.admin button:disabled{opacity:.4;cursor:not-allowed}
+.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:10px;margin:0 -18px 14px;padding:14px 18px 0;background:var(--bg)}
+.appbar .logo{width:36px;height:36px;border-radius:12px;background:var(--acc);display:grid;place-items:center;font-size:1.1rem}
+.appbar b{font-size:1.1rem;flex:1}
+.appbar #step{font-size:.8rem;color:var(--mute);font-weight:600}
+#back{width:36px;height:36px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:1.4rem;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(18,38,63,.15)}
+.prog{position:absolute;left:0;right:0;bottom:-8px;height:4px;background:var(--line)}
+.prog i{display:block;height:100%;width:0;background:var(--acc);border-radius:0 4px 4px 0;transition:width .3s}
+.page.on{animation:in .28s ease-out}
+@keyframes in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.page.on{animation:none}.prog i{transition:none}}
+.opts,.pay{background:var(--card);border-radius:24px;padding:18px 10px;border:1px solid var(--line)}
+.next{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 8px 20px rgba(18,38,63,.18)}
+body{background:color-mix(in srgb,var(--ink) 12%,var(--bg))}
+main{max-width:430px;min-height:100vh;background:var(--bg);padding:0 18px 28px;position:relative}
+@media (min-width:600px){main{margin:20px auto;min-height:calc(100vh - 40px);border-radius:36px;box-shadow:0 20px 60px rgba(0,0,0,.25)}.appbar{border-radius:36px 36px 0 0}}
+.pg{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 6px}.pg button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:1.4rem;cursor:pointer}.pg b{min-width:40px;text-align:center;font-size:1.3rem}.pg span{color:var(--mute)}.opt small{color:var(--mute);font-weight:700}#tot,#ptot{text-align:center;font-weight:700}
+.role{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:26px;padding:22px 20px;margin-bottom:14px;font:inherit;color:var(--ink);cursor:pointer;box-shadow:0 6px 18px rgba(18,38,63,.08)}
+.role .rt{font-size:1.5rem}.role small{display:block;margin-top:4px;color:var(--mute)}
+.hl{background:linear-gradient(transparent 35%,#ffe94d 35%,#ffe94d 92%,transparent 92%);padding:0 8px;margin-left:-8px;border-radius:6px;color:#12263f;font-weight:800}
+.lock{background:var(--card);border:2px solid var(--line);border-radius:26px;padding:18px}
+.lock label{font-weight:600;display:block;margin-bottom:8px}
+.lock input{width:100%;padding:14px 18px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+#pe{color:#dc2626;margin:8px 0 0;min-height:1.4em;font-size:.9rem}
+.oq{list-style:none;padding:0;margin:0 0 10px}.oq li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px;font-size:.92rem}.oq b{display:block}
+.ar{display:flex;gap:10px;margin-top:10px}.ar button{flex:1;padding:10px;border-radius:999px;border:0;font:inherit;font-weight:700;cursor:pointer;color:#fff}.ar .yes{background:#16a34a}.ar .no{background:#dc2626}
+</style>
+</head>
+<body>
+<main>
+<header class="appbar"><button id="back" hidden aria-label="Back">‹</button><div class="logo">🖨️</div><b>PaperDrop</b><span id="step"></span><div class="prog"><i id="bar"></i></div></header>
+<section class="page on" id="p0">
+  <h1>Welcome</h1>
+  <p class="sub">Who is using the app?</p>
+  <button class="role" id="rc"><div class="rt">Customer</div><small>Print your files</small></button>
+  <button class="role" id="ro"><div class="rt">Shop owner &#128274;</div><small>Password required</small></button>
+  <div class="lock" id="lk" hidden>
+    <label for="pw">Enter owner password</label>
+    <input type="password" id="pw" autocomplete="current-password">
+    <p id="pe" role="alert"></p>
+    <button class="next ready" id="pgo">Unlock</button>
+  </div>
+</section>
+
+<section class="page" id="p1">
+  <h1>New print</h1>
+  <p class="sub">Drop your file to start your printout.</p>
+  <div class="bar">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop your file or tap to choose one">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+      <b id="dtxt">Drop your file here</b>
+      <small id="dsub">or tap to choose a file</small>
+      <input type="file" id="file" hidden>
+    </div>
+  </div>
+  <button class="next" id="n1" disabled>Next</button>
+</section>
+
+<section class="page" id="p2">
+  <h1>Choose colour</h1>
+  <p class="sub" id="fname"></p>
+  <div class="opts" data-group="color">
+    <button class="opt" aria-pressed="true" data-v="Colour" data-p="5"><div class="circle"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="9" r="5"/><circle cx="12" cy="15" r="5"/></svg></div><span>Colour printout<br><small>₹5 per page</small></span></button>
+    <button class="opt" aria-pressed="false" data-v="Black &amp; white" data-p="1"><div class="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor" style="fill:var(--ink)"/></svg></div><span>Black and white<br><small>₹1 per page</small></span></button>
+  </div>
+  <button class="next ready" id="n2a">Next</button>
+</section>
+
+<section class="page" id="p3">
+  <h1>Choose sides</h1>
+  <p class="sub">How should it be printed?</p>
+  <div class="opts" data-group="sides">
+    <button class="opt" aria-pressed="true" data-v="Single side" data-p="1"><div class="circle"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6"/></svg></div><span>Single side print<br><small>₹1 per page</small></span></button>
+    <button class="opt" aria-pressed="false" data-v="Back to back" data-p="0.5"><div class="circle"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="16" rx="2"/><rect x="9" y="4" width="11" height="16" rx="2"/></svg></div><span>Back to back print<br><small>₹0.5 per page</small></span></button>
+  </div>
+  <div class="pg"><button id="pm" aria-label="Fewer pages">−</button><b id="pn">1</b><button id="pp" aria-label="More pages">+</button><span>pages</span></div>
+  <p id="tot"></p>
+  <button class="next ready" id="n3">Next</button>
+</section>
+
+<section class="page" id="p4">
+  <h1>Type of payment</h1>
+  <p class="sub">Cash or GPay</p>
+  <div class="pay" data-group="pay">
+    <button class="opt" aria-pressed="true" data-v="Cash"><div class="circle">Cash</div><span>Pay in cash</span></button>
+    <button class="opt" aria-pressed="false" data-v="GPay"><div class="circle">GPay</div><span>Pay with GPay</span></button>
+  </div>
+  <h2 id="ptot"></h2>
+  <button class="next ready" id="n2">Proceed</button>
+</section>
+
+<section class="page" id="p6">
+  <h1>Shop owner</h1>
+  <p class="sub" id="oc"></p>
+  <ul class="oq" id="oq"></ul>
+  <button class="next ready" id="olog" style="position:static;margin-top:12px;background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:none">Lock and log out</button>
+</section>
+
+<section class="page center" id="p5">
+  <div id="wait">
+    <div class="spin"></div>
+    <h1>Waiting for shop owner permission</h1>
+    <p class="sub">Your order request has been sent to the shop owner.</p>
+    <p class="sub" id="wsum"></p>
+    <p id="pos"></p>
+  </div>
+  <div id="no" hidden><h1>Request declined</h1><p class="sub">The shop owner did not allow this order. Please ask at the counter.</p><button class="next ready" id="again2">Try again</button></div>
+  <div id="ok" hidden>
+    <div class="done"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h1>Your printout has been delivered</h1>
+    <p class="sub" id="nextq"></p>
+    <button class="next ready" id="again">Print another file</button>
+  </div>
+</section>
+</main>
+<script>
+var file=null,sel={color:"Colour",sides:"Single side",pay:"Cash"},price={color:5,sides:1},pages=1,queue=[],mine=null,tok=14,timer;
+function $(i){return document.getElementById(i)}
+var steps={p1:1,p2:2,p3:3,p4:4,p5:5},prev={p1:"p0",p2:"p1",p3:"p2",p4:"p3",p6:"p0"};
+function show(p){if(p!=="p6")clearInterval(opoll);["p0","p1","p2","p3","p4","p5","p6"].forEach(function(x){$(x).classList.toggle("on",x===p)});$("step").textContent=steps[p]?"Step "+steps[p]+" of 5":"";$("bar").style.width=((steps[p]||0)*20)+"%";$("back").hidden=!prev[p];$("back").dataset.to=prev[p]||"";window.scrollTo(0,0)}
+$("back").onclick=function(){show($("back").dataset.to)};
+$("n2a").onclick=function(){show("p3")};
+$("n3").onclick=function(){show("p4")};
+function money(){var t=(price.color+price.sides)*pages;return "₹"+(t%1?t.toFixed(2):t)}
+function upd(){$("pn").textContent=pages;$("tot").textContent=pages+" page"+(pages>1?"s":"")+" × ₹"+(price.color+price.sides)+" = "+money();$("ptot").textContent="Amount to pay: "+money()}
+$("pm").onclick=function(){if(pages>1){pages--;upd()}};
+$("pp").onclick=function(){if(pages<500){pages++;upd()}};
+upd();
+var drop=$("drop"),inp=$("file");
+function setFile(f){
+  if(!f)return;file=f;
+  drop.classList.add("has");
+  $("dtxt").textContent=f.name;$("dsub").textContent="File ready";
+  $("n1").disabled=false;$("n1").classList.add("ready");
+}
+drop.onclick=function(){inp.click()};
+drop.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
+inp.onchange=function(){setFile(inp.files[0])};
+["dragenter","dragover"].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.add("over")})});
+["dragleave","drop"].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove("over")})});
+drop.addEventListener("drop",function(e){setFile(e.dataTransfer.files[0])});
+$("n1").onclick=function(){if(!file)return;$("fname").textContent=file.name;show("p2")};
+document.querySelectorAll("[data-group]").forEach(function(g){
+  g.querySelectorAll(".opt").forEach(function(b){
+    b.onclick=function(){
+      g.querySelectorAll(".opt").forEach(function(o){o.setAttribute("aria-pressed","false")});
+      b.setAttribute("aria-pressed","true");sel[g.dataset.group]=b.dataset.v;if(b.dataset.p)price[g.dataset.group]=parseFloat(b.dataset.p);upd();
+    };
+  });
+});
+var mem={},PASS="owner123",poll,opoll;
+function ld(k,d){try{var v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return mem[k]!==undefined?mem[k]:d}
+function sv(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function waiting(){return ld("qp_q",[])}
+function render(){
+  var q=waiting();
+  if(!mine)return;
+  if(ld("qp_no",[]).indexOf(mine.id)>-1){$("wait").hidden=true;$("no").hidden=false;mine=null;clearInterval(poll);return}
+  if(ld("qp_done",[]).indexOf(mine.id)>-1){
+    var nx=q[0];
+    $("wait").hidden=true;$("ok").hidden=false;
+    $("nextq").textContent=nx?"Next in the queue: #"+nx.id+" "+nx.name+".":"No one else is waiting.";
+    mine=null;clearInterval(poll);return;
+  }
+  var n=q.findIndex(function(j){return j.id===mine.id});
+  $("pos").textContent=n>0?n+" "+(n===1?"person is":"people are")+" ahead of you in the queue.":"You are next.";
+}
+function decide(id,ok){var q=waiting(),i=q.findIndex(function(j){return j.id===id});if(i<0)return;q.splice(i,1);sv("qp_q",q);var k=ok?"qp_done":"qp_no",d=ld(k,[]);d.push(id);sv(k,d);oRender()}
+function oRender(){
+  var q=waiting(),ul=$("oq");ul.innerHTML="";
+  q.forEach(function(j){var li=document.createElement("li"),b=document.createElement("b");b.textContent="New request #"+j.id+": "+j.name;li.appendChild(b);li.appendChild(document.createTextNode(j.opt));
+    var r=document.createElement("div");r.className="ar";
+    [["Allow",1],["Decline",0]].forEach(function(a){var x=document.createElement("button");x.textContent=a[0];x.className=a[1]?"yes":"no";x.onclick=function(){decide(j.id,!!a[1])};r.appendChild(x)});
+    li.appendChild(r);ul.appendChild(li)});
+  $("oc").textContent=q.length?q.length+" request"+(q.length>1?"s":"")+" waiting for your permission":"No requests waiting";
+}
+$("n2").onclick=function(){
+  var id=ld("qp_tok",14);sv("qp_tok",id+1);
+  mine={id:id,name:file.name,opt:sel.color+", "+sel.sides+", "+sel.pay+", "+pages+" pg, "+money()};
+  var q=waiting();q.push(mine);sv("qp_q",q);
+  $("wsum").textContent=mine.opt;$("wait").hidden=false;$("ok").hidden=true;$("no").hidden=true;
+  show("p5");render();clearInterval(poll);poll=setInterval(render,1000);
+};
+$("rc").onclick=function(){$("lk").hidden=true;show("p1")};
+$("ro").onclick=function(){$("lk").hidden=false;$("pw").value="";$("pe").textContent="";$("pw").focus()};
+$("pgo").onclick=function(){if($("pw").value===PASS){$("lk").hidden=true;show("p6");oRender();clearInterval(opoll);opoll=setInterval(oRender,1000)}else{$("pe").textContent="Wrong password. Try again."}};
+$("pw").onkeydown=function(e){if(e.key==="Enter")$("pgo").click()};
+$("again2").onclick=function(){$("again").click()};
+$("olog").onclick=function(){show("p0")};
+$("again").onclick=function(){file=null;inp.value="";drop.classList.remove("has");
+  $("dtxt").textContent="Drop your file here";$("dsub").textContent="or tap to choose a file";
+  $("n1").disabled=true;$("n1").classList.remove("ready");show("p1")};
+show("p0");
+</script>
+</body>
+</html>
